@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net7.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <Platforms>x64</Platforms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="Assets\pico-hmd.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\pico-hmd.png" />
+    <EmbeddedResource Include="Assets\space-pro-hmd.png" Condition="Exists('Assets\space-pro-hmd.png')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Condition="'$(VrcftDirectory)' == ''" Include="Microsoft.Extensions.Logging.Abstractions" Version="7.0.0" ExcludeAssets="runtime" />
+    <Reference Condition="'$(VrcftDirectory)' != ''" Include="Microsoft.Extensions.Logging.Abstractions" HintPath="$(VrcftDirectory)\Microsoft.Extensions.Logging.Abstractions.dll" Private="false" />
+    <Reference Condition="'$(VrcftDirectory)' != ''" Include="Newtonsoft.Json" HintPath="$(VrcftDirectory)\Newtonsoft.Json.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Condition="'$(VrcftDirectory)' == ''" Include="..\..\VRCFaceTracking\VRCFaceTracking.Core\VRCFaceTracking.Core.csproj" Private="False" />
+    <Reference Condition="'$(VrcftDirectory)' != ''" Include="VRCFaceTracking.Core" HintPath="$(VrcftDirectory)\VRCFaceTracking.Core.dll" Private="false" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <ContinuousIntegrationBuild Condition="'$(TF_BUILD)' == 'true'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(DOCKER_BUILD)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <Target Name="PostBuild" AfterTargets="Build" Condition="'$(ContinuousIntegrationBuild)' != 'true'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(APPDATA)\VRCFaceTracking\CustomLibs\$(TargetFileName)" OverwriteReadOnlyFiles="True" SkipUnchangedFiles="True" />
+  </Target>
+
+</Project>

@@ -12,13 +12,13 @@ A compatibility patch for [PicoStreamingAssistantFTUDP 1.6.0](https://github.com
 
 ## Apply and build
 
-Apply `space-pro.patch` to a clean checkout of the upstream `1.6.0` tag. Run `git apply --check space-pro.patch` before applying it.
+The full module source is included in this repository. [Download the installable ZIP](https://github.com/George-Bai-VDS/pico-space-pro-vrcft/releases/latest).
 
 Build the project in `PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP` for .NET 7. Set the MSBuild property `VrcftDirectory` to the directory containing the VRCFaceTracking 5.1.1 assemblies. Set `ContinuousIntegrationBuild=true` to skip copying the build into AppData. Use a local module ID when packaging a build for an older VRCFT installation, so the official registry update does not replace it with a newer incompatible build.
 
 To display the PICO website's product-menu thumbnail, download the official WebP and run `python make-space-pro-icon.py product.webp <module-directory>/Assets/space-pro-hmd.png` with Pillow installed. This image is optional. [PICO website](https://www.picoxr.com/cn/) · [Official thumbnail](https://p3-pico-cn-website.byteimg.com/tos-cn-i-y3bn5ald6o/pico_website_new/products/pico-space-pro-1201.png~tplv-y3bn5ald6o-webp.webp)
 
-The repository contains the compatibility patch and helper script. The original module and PICO artwork remain subject to their respective owners' terms. See [LICENSE](LICENSE) for the original additions in this repository.
+Redistribution terms for the combined module follow upstream **TBD**. The original module and PICO artwork remain subject to their respective owners' terms. See [LICENSE](LICENSE) for the original additions in this repository.
 
 ## Package the module
 
