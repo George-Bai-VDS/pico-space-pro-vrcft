@@ -1,0 +1,10 @@
+{
+  "ModuleId": "249ba279-65da-4a4c-9bcc-b7b5ba8ce344",
+  "Version": "1.6.0-tmp.6",
+  "ModuleName": "PICO Space Pro (PICO Connect TMP)",
+  "AuthorName": "George-Bai-VDS (Space Pro patch); regzo2 and upstream contributors",
+  "ModulePageUrl": "https://github.com/George-Bai-VDS/pico-space-pro-vrcft",
+  "ModuleDescription": "PICO Space Pro eye and face tracking via PICO Connect TMP on VRCFaceTracking 5.1.1. Recommended: select VRCFT Compatibility Mode in PICO Connect. / 推荐在 PICO 互联中选择 VRCFT 兼容模式。",
+  "UsageInstructions": "Select VRCFT Compatibility Mode in PICO Connect, start PCVR streaming, then launch VRCFaceTracking. Enable OSC in VRChat. / 先在 PICO 互联中选择 VRCFT 兼容模式，进入 PCVR 后启动 VRCFaceTracking，并在 VRChat 中开启 OSC。",
+  "DllFileName": "Pico4SAFTExtTrackingModule.dll"
+}

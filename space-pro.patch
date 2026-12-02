@@ -1,0 +1,224 @@
+diff --git a/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/Pico4SAFTExtTrackingModule.cs b/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/Pico4SAFTExtTrackingModule.cs
+index 328b763..a9063c1 100644
+--- a/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/Pico4SAFTExtTrackingModule.cs
++++ b/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/Pico4SAFTExtTrackingModule.cs
+@@ -1,4 +1,4 @@
+-﻿using System.Net;
++using System.Net;
+ using System.Net.Sockets;
+ 
+ using Microsoft.Extensions.Logging;
+@@ -21,6 +21,14 @@ public sealed class Pico4SAFTExtTrackingModule : ExtTrackingModule, IDisposable
+     private IBlendshapeScaler? scaler;
+     public (bool, bool) trackingState = (false, false);
+ 
++    private bool usingSpacePro;
++    private long mouthCheckStarted;
++    private int mouthChecksRemaining = 12;
++    private float jawMin = float.PositiveInfinity;
++    private float jawMax = float.NegativeInfinity;
++    private float mouthSmileMax;
++    private float mouthPuckerMax;
++
+     private const bool FILE_LOG = false;
+     public static readonly string LOGGER_PATH = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VRCFaceTracking\\PICOLogs.csv");
+     private PacketLogger<PxrFTInfo>? logger;
+@@ -66,9 +74,9 @@ public sealed class Pico4SAFTExtTrackingModule : ExtTrackingModule, IDisposable
+         }
+ 
+         Logger.LogInformation("Initializing {} data stream.", this.connector.GetProcessName());
+-        /*while (!this.disposedValue && !*/this.connector.Connect()/*) Thread.Sleep(4_000)*/;
++        bool connected = this.connector.Connect();
+ 
+-        if (this.disposedValue)
++        if (this.disposedValue || (!connected && this.connector.GetProcessName() == "PICO Connect TMP"))
+         {
+             Logger.LogWarning("Module failed to establish a connection.");
+             return (false, false);
+@@ -82,9 +90,14 @@ public sealed class Pico4SAFTExtTrackingModule : ExtTrackingModule, IDisposable
+             Logger.LogInformation("Using {} path for PICO logs.", LOGGER_PATH);
+         }
+ 
+-        ModuleInformation.Name = "Pico 4 Pro / Enterprise";
++        usingSpacePro = this.connector.GetProcessName() == "PICO Connect TMP";
++        ModuleInformation.Name = usingSpacePro ? "PICO Space Pro" : "Pico 4 Pro / Enterprise";
+ 
+-        var stream = typeof(Pico4SAFTExtTrackingModule).Assembly.GetManifestResourceStream("Pico4SAFTExtTrackingModule.Assets.pico-hmd.png");
++        var assembly = typeof(Pico4SAFTExtTrackingModule).Assembly;
++        var stream = usingSpacePro
++            ? assembly.GetManifestResourceStream("Pico4SAFTExtTrackingModule.Assets.space-pro-hmd.png")
++            : null;
++        stream ??= assembly.GetManifestResourceStream("Pico4SAFTExtTrackingModule.Assets.pico-hmd.png");
+         ModuleInformation.StaticImages = stream is not null ? new List<Stream> { stream } : ModuleInformation.StaticImages;
+ 
+         if (!trackingState.Item1)
+@@ -192,6 +205,34 @@ public sealed class Pico4SAFTExtTrackingModule : ExtTrackingModule, IDisposable
+         #endregion
+     }
+ 
++    private unsafe void CheckSpaceProMouth(float* shapes)
++    {
++        if (!usingSpacePro || mouthChecksRemaining == 0) return;
++
++        long now = Environment.TickCount64;
++        if (mouthCheckStarted == 0) mouthCheckStarted = now;
++
++        float jaw = shapes[(int)BlendShapeIndex.JawOpen];
++        if (float.IsFinite(jaw))
++        {
++            jawMin = Math.Min(jawMin, jaw);
++            jawMax = Math.Max(jawMax, jaw);
++        }
++        mouthSmileMax = Math.Max(mouthSmileMax, Math.Max(shapes[(int)BlendShapeIndex.MouthSmile_L], shapes[(int)BlendShapeIndex.MouthSmile_R]));
++        mouthPuckerMax = Math.Max(mouthPuckerMax, shapes[(int)BlendShapeIndex.MouthPucker]);
++
++        if (now - mouthCheckStarted < 5000) return;
++
++        Logger.LogInformation("PICO Space Pro mouth input: JawOpen {Min:F3}–{Max:F3}, MouthSmile peak {Smile:F3}, MouthPucker peak {Pucker:F3}.",
++            jawMin, jawMax, mouthSmileMax, mouthPuckerMax);
++        mouthChecksRemaining--;
++        mouthCheckStarted = now;
++        jawMin = float.PositiveInfinity;
++        jawMax = float.NegativeInfinity;
++        mouthSmileMax = 0;
++        mouthPuckerMax = 0;
++    }
++
+     public override void Update()
+     {
+         if (Status != ModuleState.Active)
+@@ -207,6 +248,7 @@ public sealed class Pico4SAFTExtTrackingModule : ExtTrackingModule, IDisposable
+                 float* pxrShape = this.connector.GetBlendShapes();
+                 if (pxrShape != null)
+                 {
++                    CheckSpaceProMouth(pxrShape);
+                     if (this.logger != null)
+                     {
+                         // legacy; PacketLogger#UpdateValue needs a PxrFTInfo; but we don't want to send that outside from the PicoConnector
+diff --git a/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/Pico4SAFTExtTrackingModule.csproj b/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/Pico4SAFTExtTrackingModule.csproj
+index e61fc2d..c678623 100644
+--- a/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/Pico4SAFTExtTrackingModule.csproj
++++ b/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/Pico4SAFTExtTrackingModule.csproj
+@@ -1,4 +1,4 @@
+-﻿<Project Sdk="Microsoft.NET.Sdk">
++<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+     <TargetFramework>net7.0</TargetFramework>
+@@ -14,14 +14,18 @@
+ 
+   <ItemGroup>
+     <EmbeddedResource Include="Assets\pico-hmd.png" />
++    <EmbeddedResource Include="Assets\space-pro-hmd.png" Condition="Exists('Assets\space-pro-hmd.png')" />
+   </ItemGroup>
+ 
+   <ItemGroup>
+-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="7.0.0" ExcludeAssets="runtime" />
++    <PackageReference Condition="'$(VrcftDirectory)' == ''" Include="Microsoft.Extensions.Logging.Abstractions" Version="7.0.0" ExcludeAssets="runtime" />
++    <Reference Condition="'$(VrcftDirectory)' != ''" Include="Microsoft.Extensions.Logging.Abstractions" HintPath="$(VrcftDirectory)\Microsoft.Extensions.Logging.Abstractions.dll" Private="false" />
++    <Reference Condition="'$(VrcftDirectory)' != ''" Include="Newtonsoft.Json" HintPath="$(VrcftDirectory)\Newtonsoft.Json.dll" Private="false" />
+   </ItemGroup>
+ 
+   <ItemGroup>
+-    <ProjectReference Include="..\..\VRCFaceTracking\VRCFaceTracking.Core\VRCFaceTracking.Core.csproj" Private="False" />
++    <ProjectReference Condition="'$(VrcftDirectory)' == ''" Include="..\..\VRCFaceTracking\VRCFaceTracking.Core\VRCFaceTracking.Core.csproj" Private="False" />
++    <Reference Condition="'$(VrcftDirectory)' != ''" Include="VRCFaceTracking.Core" HintPath="$(VrcftDirectory)\VRCFaceTracking.Core.dll" Private="false" />
+   </ItemGroup>
+ 
+   <PropertyGroup>
+diff --git a/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/ConfigChecker/PicoConnect/PicoConnectConfigChecker.cs b/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/ConfigChecker/PicoConnect/PicoConnectConfigChecker.cs
+index b4d9666..3cdd2a6 100644
+--- a/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/ConfigChecker/PicoConnect/PicoConnectConfigChecker.cs
++++ b/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/ConfigChecker/PicoConnect/PicoConnectConfigChecker.cs
+@@ -1,4 +1,4 @@
+-﻿using Microsoft.Extensions.Logging;
++using Microsoft.Extensions.Logging;
+ using System.IO.Abstractions;
+ using System.Text.Json;
+ 
+@@ -25,7 +25,10 @@ public sealed class PicoConnectConfigChecker : IConfigChecker
+                 return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Business Streaming");
+ 
+             case PicoPrograms.PicoConnect:
+-                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PICO Connect");
++                string directory = System.Diagnostics.Process.GetProcessesByName("PICO Connect TMP").Length > 0
++                    ? "PICO Connect TMP"
++                    : "PICO Connect";
++                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), directory);
+ 
+             default:
+                 throw new ArgumentException("PicoConnectConfigChecker class only checks for PICO Connect or Business Streaming 2.0 config files");
+diff --git a/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/LegacyConnector.cs b/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/LegacyConnector.cs
+index 98ec075..5878227 100644
+--- a/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/LegacyConnector.cs
++++ b/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/LegacyConnector.cs
+@@ -1,4 +1,4 @@
+-﻿using Microsoft.Extensions.Logging;
++using Microsoft.Extensions.Logging;
+ using Pico4SAFTExtTrackingModule.PacketLogger;
+ using System.Diagnostics;
+ using System.Net;
+@@ -53,7 +53,9 @@ public sealed class LegacyConnector : IPicoConnector
+                 break;
+ 
+             case PicoPrograms.PicoConnect:
+-                this.processName = "PICO Connect";
++                this.processName = Process.GetProcessesByName("PICO Connect TMP").Length > 0
++                    ? "PICO Connect TMP"
++                    : "PICO Connect";
+                 break;
+ 
+             default:
+@@ -86,7 +88,8 @@ public sealed class LegacyConnector : IPicoConnector
+             // Since Streaming Assistant is already running,
+             // this module is indeed needed,
+             // so the timeout failure is unnecessary.
+-            // udpClient.Client.ReceiveTimeout = 15000; // Initialization timeout.
++            if (this.processName == "PICO Connect TMP")
++                udpClient.Client.ReceiveTimeout = 10000;
+ 
+             Logger.LogDebug("Host end-point: {endPoint}", endPoint);
+             Logger.LogDebug("Initialization Timeout: {timeout}ms", udpClient.Client.ReceiveTimeout);
+@@ -146,6 +149,13 @@ public sealed class LegacyConnector : IPicoConnector
+         lock (this.socketLock)
+         {
+             this.connecting = false;
++
++            if (!result && this.processName == "PICO Connect TMP")
++            {
++                udpClient?.Dispose();
++                udpClient = null;
++                endPoint = null;
++            }
+         }
+         return result;
+     }
+@@ -203,7 +213,9 @@ public sealed class LegacyConnector : IPicoConnector
+ 
+         try
+         {
+-            fixed (byte* ptr = udpClient!.Receive(ref endPoint))
++            byte[] packet = udpClient!.Receive(ref endPoint);
++            if (packet.Length < PacketSize) return false;
++            fixed (byte* ptr = packet)
+             {
+                 if (ptr == null) return false;
+ 
+diff --git a/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/ProgramChecker/ProcessRunningProgramChecker.cs b/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/ProgramChecker/ProcessRunningProgramChecker.cs
+index bd910ad..1d85791 100644
+--- a/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/ProgramChecker/ProcessRunningProgramChecker.cs
++++ b/PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP/PicoConnectors/ProgramChecker/ProcessRunningProgramChecker.cs
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Collections.Generic;
+ using System.Diagnostics;
+ using System.Linq;
+@@ -32,6 +32,7 @@ public sealed class ProcessRunningProgramChecker : IProgramChecker
+                 break;
+ 
+             case PicoPrograms.PicoConnect:
++                if (Process.GetProcessesByName("PICO Connect TMP").Length > 0) return true;
+                 processName = "PICO Connect";
+                 break;
+ 

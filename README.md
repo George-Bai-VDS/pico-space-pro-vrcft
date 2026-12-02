@@ -1,23 +1,25 @@
 # PICO Space Pro support for VRCFaceTracking
 
-[简体中文](#简体中文) · [English](#english)
+[简体中文](README.zh-CN.md)
 
-## 简体中文
+A compatibility patch for [PicoStreamingAssistantFTUDP 1.6.0](https://github.com/regzo2/PicoStreamingAssistantFTUDP/releases/tag/1.6.0). Tested with PICO Space Pro, PICO Connect TMP, and VRCFaceTracking 5.1.1.
 
-此补丁基于 [PicoStreamingAssistantFTUDP 1.6.0](https://github.com/regzo2/PicoStreamingAssistantFTUDP/releases/tag/1.6.0)，已在 PICO Space Pro、PICO 互联（TMP）和 VRCFaceTracking 5.1.1 上测试。
+## Recommended PICO Connect setup
 
-1. 开始 PCVR 串流前，推荐在 **PICO 互联 → 面捕设置**选择 **VRCFT 兼容模式**。该模式使用旧版面捕协议，对应 `faceTrackingTransferProtocol = 2`。
-2. 用 PICO 互联串流进入 SteamVR，再启动 VRCFaceTracking。
-3. 在 VRChat 开启 OSC，换上支持 VRCFT 的角色。如果 VRCFT 重启后角色状态一直显示 `Loading`，切换一次角色即可重新发送 OSC 角色切换事件。
+1. In **PICO Connect**, select **VRCFT Compatibility Mode** for face tracking before starting PCVR streaming. This is the recommended mode for this patch. It uses the legacy face-tracking transfer protocol, whose configuration value is `faceTrackingTransferProtocol = 2`.
+2. Connect the headset through PICO Connect and enter SteamVR, then start VRCFaceTracking. The VRCFT home page should show **PICO Space Pro** with eye and face tracking active.
+3. Enable OSC in VRChat and use an avatar with VRCFT support. If VRCFT stays on **Loading** for the avatar after a restart, switch avatars to send a fresh OSC avatar-change event.
 
-## English
+## Apply and build
 
-This patch targets [PicoStreamingAssistantFTUDP 1.6.0](https://github.com/regzo2/PicoStreamingAssistantFTUDP/releases/tag/1.6.0). It was tested with PICO Space Pro, PICO Connect TMP, and VRCFaceTracking 5.1.1.
+Apply `space-pro.patch` to a clean checkout of the upstream `1.6.0` tag. Run `git apply --check space-pro.patch` before applying it.
 
-1. Before starting PCVR streaming, select **VRCFT Compatibility Mode** in the **PICO Connect** face tracking settings. This is the recommended mode for the patch. It uses the legacy transfer protocol (`faceTrackingTransferProtocol = 2`).
-2. Connect through PICO Connect, enter SteamVR, then start VRCFaceTracking.
-3. Enable OSC in VRChat and use a VRCFT-compatible avatar. If the avatar remains on `Loading` after a VRCFT restart, switch avatars to send a fresh OSC avatar-change event.
+Build the project in `PicoStreamingAssistantFTUDP/PicoStreamingAssistantFTUDP` for .NET 7. Set the MSBuild property `VrcftDirectory` to the directory containing the VRCFaceTracking 5.1.1 assemblies. Set `ContinuousIntegrationBuild=true` to skip copying the build into AppData. Use a local module ID when packaging a build for an older VRCFT installation, so the official registry update does not replace it with a newer incompatible build.
 
-## Credits / 鸣谢
+To display the PICO website's product-menu thumbnail, download the official WebP and run `python make-space-pro-icon.py product.webp <module-directory>/Assets/space-pro-hmd.png` with Pillow installed. This image is optional. [PICO website](https://www.picoxr.com/cn/) · [Official thumbnail](https://p3-pico-cn-website.byteimg.com/tos-cn-i-y3bn5ald6o/pico_website_new/products/pico-space-pro-1201.png~tplv-y3bn5ald6o-webp.webp)
 
-Space Pro patch: George-Bai-VDS. Original module: regzo2 and upstream contributors. [Official PICO product thumbnail](https://www.picoxr.com/cn/).
+The repository contains the compatibility patch and helper script. The original module and PICO artwork remain subject to their respective owners' terms. See [LICENSE](LICENSE) for the original additions in this repository.
+
+## Package the module
+
+Put the built `Pico4SAFTExtTrackingModule.dll` and the included `module.json` at the root of a ZIP file. In VRCFaceTracking, open **Module Registry** and choose **Install Module from ZIP**.
